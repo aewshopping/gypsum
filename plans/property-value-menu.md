@@ -28,10 +28,11 @@ After this change a press opens a small menu under the pill with two items:
   else; the `property:value` form is the search box's syntax and add to filter is the way to that.
 - **A pill whose value is empty offers copy alone.** There is nothing to filter by, and an item that
   silently does nothing is worse than no item.
-- **A second press on the same pill reopens the menu**, rather than toggling it shut. The press
-  outside the menu closes it, as every popup's does, and the pill's own handler then opens a new one
-  in the same place. Toggling would need a special case in the shared outside-click check for one
-  kind of popup; reopening is harmless.
+- **A second press on the same pill reopens the menu**, rather than toggling it shut. The browser's
+  light dismiss closes the popover on the press, and the pill's handler then opens it again in the
+  same place — the column menu has exactly this, and says so in `handleColumnMenuOpen`.
+- **The history view gets it too.** A past version is drawn into the same modal through the same
+  `parseContent()`, so its pills open the same menu.
 
 **Out of scope:** a third item; the same menu on the tag pills in the note's body; a menu anywhere
 outside the properties panel.
@@ -51,135 +52,95 @@ separating them visually is wanted — note it, try the feature, and come back t
 
 ---
 
-## 2. The popup: the autocomplete's, not a new one
+## 2. The menu: the app's own popover menu
 
-**Decided: the menu is a session of the autocomplete popup**, the same way the "create this note"
-offer already is (`_maybeOpenCreatePopup()` in `autocomplete/autocomplete.js`). That offer is the
-precedent that matters: it is a one-item popup which completes nothing and performs an act, and it
-already shares the popup element, the keys, the outside-click dismissal and the styling with the
-completions. A two-item menu is the same shape with one more item.
+**Decided: the menu is an `.app-menu` popover, built the way the table's copy button menu is** —
+`#range-copy-menu` in `index.html`, `ui-functions-click/range-copy-menu.js`, `css/range-copy-menu.css`.
+It is the pattern every small menu in the app already follows (the column menu, the undo list, the
+copy menu), so this one looks and behaves like them.
 
-What is reused, with no change:
+What that pattern gives, with no code of ours:
 
-| Piece | File | What it gives the menu |
+| Piece | Where | What it gives the menu |
 |---|---|---|
-| `createPopup()`, `destroyPopup()`, `moveActiveItem()` | `autocomplete/popup.js` | The `.ac-picker-popup` element, its items, `mousedown` selection that does not steal focus |
-| `handlePopupKeydown()` | `autocomplete/keyboard-nav.js` | Escape, Up/Down, Tab, Enter on an active item |
-| `handleAutocompleteKeydown()`, `handleAutocompleteClickOutside()` | `autocomplete/autocomplete.js` | Already first in `keyDownDelegate` and `clickDelegate` — so Escape closes the menu, and any press elsewhere does too |
-| `.ac-picker-popup`, `.ac-picker-item`, the `@position-try` fallbacks | `css/ac-picker.css` | The look, hover and active rows, `z-index`, flipping up or left near an edge |
+| The `popover` attribute | the browser | The top layer, light dismiss on a press elsewhere, Escape, one auto popover open at a time |
+| `.app-menu`, `.app-menu-item` | `css/menu.css` | The box, the rows, hover, hidden and disabled items, the backdrop, and on a phone the sheet across the bottom of the screen |
+| `data-action` on each item | `event-listeners-add.js` | Each item is an ordinary button through the ordinary click delegate — one handler file per action |
 
-Why not a `<dialog>`, a `popover`, or the column menu's pattern: each would be a second
-open/close/dismiss/keys story for a two-item list, and one popup session means **only one popup is
-ever open** — opening the menu while a completion is showing closes the completion, for free.
+### 2.1 Rejected: the autocomplete popup
 
-What is *not* reused: the completion logic — `query-detect.js`, `filterItems()`, `replace.js`,
-`textBeforeCaret()` — and `#ac-proxy` with `movePopupAnchor()` (§2.2).
+An earlier draft made the menu a session of the autocomplete popup (`autocomplete/autocomplete.js`),
+borrowing its element, keys and outside-click dismissal. Rejected because:
 
-### 2.1 The change to `autocomplete.js`
+- It is a completion list, and would look and behave like one rather than like the app's menus.
+- Everything it would have lent — closing on a press elsewhere, Escape, only one open at a time — the
+  popover already does, with no code.
+- It meant adding a new kind to a 324-line module, which was already a candidate for splitting.
 
-One new export, one new kind, one new session variable. Roughly 25 lines.
+The one thing lost is moving between items with the arrow keys; Tab moves between them instead, as
+it does in the column menu. `autocomplete.js` is not touched by this plan.
 
-```js
-let _onChoose = null;       // function(string): void — what an 'action' popup does with its item
+### 2.2 It is declared inside the note's modal, and has to be
 
-/**
- * Opens a menu of actions in the shared popup, anchored to an element. Nothing is completed or
- * inserted: choosing an item calls onChoose with it and closes the menu.
- * @param {string[]} items - The labels, in order.
- * @param {HTMLElement} anchorEl - The element the menu opens under.
- * @param {function(string): void} onChoose - Called with the chosen label.
- * @returns {void}
- */
-export function openActionMenu(items, anchorEl, onChoose) { … }
-```
+`#file-content-modal` is opened with `showModal()`, which makes everything outside it inert. A
+popover declared outside the dialog is painted in the top layer, looks right, and swallows every
+click — CLAUDE.md records exactly that failure from the column picker. **A popover declared inside
+the dialog is not inert.** Checked in Chromium before this plan was written:
 
-- `_kind = 'action'`, `_context = 'menu'`, `_anchorEl = anchorEl`, `_onChoose = onChoose`.
-- **Parent: `anchorEl.closest('dialog') ?? document.body`.** The HTML view is inside
-  `#file-content-modal`, which is opened with `showModal()`, so a popup outside it would paint and
-  swallow every click — the reason the editor's popup already lives in the dialog (see the
-  `popup-anchor.js` header). Asking `closest('dialog')` rather than naming the modal also covers the
-  history view, which renders through the same `parseContent()`.
-- `_popup.dataset.kind = 'action'`, as the create offer sets `'create'`.
-- **No item is active when it opens.** It was opened by a pointer, and an active first row would read
-  as already chosen. Down arrow makes one active, as in the completions.
-- `_dismiss()` clears `_onChoose` with the rest, and takes the anchor name off the pill (§2.2).
-- **Selection:** both selection paths reach the action. In `handleAutocompleteKeydown`'s `select`
-  branch, `_kind === 'action'` calls a new `_chooseAction(item)` beside the existing `create-link`
-  branch; `openActionMenu` passes `_chooseAction` as `createPopup`'s `onSelect` for the mouse.
-  `_chooseAction` takes `_onChoose`, dismisses, then calls it — dismiss first, so whatever the action
-  renders never finds a stale popup.
-- **Escape closes the menu and leaves the note open.** `handleAutocompleteKeydown` runs first in
-  `keyDownDelegate` and prevents Escape's default, which is what stops the dialog's `cancel`. The
-  editor's popup lives in this same dialog and already depends on it: `22-tag-autocomplete.spec.js`
-  presses Escape on the popup and then goes on typing in the same open note. Nothing new is needed;
-  §5 keeps a test so the menu goes on holding it.
-- **Enter with nothing active** already dismisses for every context but the editor
-  (`_context !== 'editor'`), which is right here.
-- **Update the `@file` comment**: the module owns "the popup session", and an action menu is now one
-  of the things that session can be.
+| Case | Result |
+|---|---|
+| Popover inside the modal dialog, anchored to a span in it | Clickable; flush under the span |
+| The dialog's content scrolled with it open | Stays with the span, with no code |
+| Escape with it open | Closes the popover only; the dialog stays open |
+| Popover outside the modal dialog | Click blocked |
 
-### 2.2 Anchored to the pill itself, not to `#ac-proxy`
+So the menu goes in `index.html` **inside `#file-content-modal`**, with a comment saying why. The
+modal's own close-on-outside-press (`handeCloseModalOutside`) only fires when the press lands on the
+dialog element itself, so a press on a menu item does not close the note.
 
-**Decided: the pill is the anchor.** `openActionMenu` sets `anchorEl.style.anchorName =
-'--ac-action-menu'` and passes `'--ac-action-menu'` as `createPopup`'s `anchorName`, which already
-sets `position-anchor` on the popup. `_dismiss()` removes the inline `anchor-name` again, so only one
-element ever carries the name.
+### 2.3 Anchored to the pill itself
 
-Why not `#ac-proxy`: it is a fixed-position marker placed at viewport coordinates once, when the popup
-opens. The completions move it again on every keystroke; nothing would move it for the menu. Scroll
-the note with the menu open and the menu would stay where it was while the pill moved away. An
-element anchored to the pill itself is kept with it by the browser's anchor positioning as the
-dialog's content scrolls — no scroll listener, no re-measuring. It also sits flush under the pill's
-real bottom edge, where the proxy is `1lh` tall and would have put the menu a little into it.
+The handler writes `anchor-name: --property-value-menu` inline on the pressed pill, and
+`property-value-menu.css` sets `position-anchor: --property-value-menu` on the menu. Anchored to the
+pill rather than to a proxy parked over it, because the browser then keeps the menu with the pill as
+the note scrolls (§2.2's second row) — the column menu needs a proxy only because its header is moved
+by a transform, which a pill is not.
 
-**It is only safe because the pill loses its `data-tip`** (§4.1). The tooltip sets `anchor-name`
-inline on whatever it points at, which would overwrite this one — the same reason `ac-picker.css`
-anchors the searchbox popup to `.searchbox-container` rather than to `#searchbox`. If the pill ever
-gains a tooltip again, this has to move to a wrapper.
-
-`popup-anchor.js` is not touched.
-
-### 2.3 The change to `ac-picker.css`
-
-`.ac-picker-popup` has `min-width: 180px`, sized for note names. Two short labels want less:
-
-```css
-/* A menu of actions rather than a list to complete from: two short labels, not note names. */
-.ac-picker-popup[data-kind="action"] {
-    min-width: auto;
-}
-```
-
-The `top: anchor(bottom)`, `left: anchor(left)` and the flip-up and flip-left fallbacks already in
-`.ac-picker-popup` work against any anchor, so the pill needs nothing more. Kept in `ac-picker.css`
-beside the `create` kind, since it is the same component.
+- **Only one element may carry the name.** The handler remembers the pill it last anchored to and
+  removes the inline `anchor-name` from it before writing it on the new one. A pill left carrying it
+  after the menu closes is harmless: nothing else uses the name.
+- **It is only safe because the pill loses its `data-tip`** (§4.1). The tooltip writes `anchor-name`
+  inline on whatever it points at, which would overwrite this one — the reason `ac-picker.css`
+  anchors the searchbox popup to `.searchbox-container` rather than to `#searchbox`. If the pill ever
+  gains a tooltip again, the anchor has to move to a wrapper.
 
 ---
 
 ## 3. The new and changed files, and where they live
 
 ```
-public/js/autocomplete/autocomplete.js                         changed: openActionMenu, 'action' kind
-public/css/ac-picker.css                                       changed: [data-kind="action"]
-public/js/ui/ui-functions-click/property-value-menu.js         new: the pill's press — opens the menu
-public/js/ui/ui-functions-click/property-filter-click.js       changed: a plain function, no longer a handler
-public/js/ui/ui-functions-click/property-value-copy.js         new: copy — the value onto the clipboard
-public/js/ui/ui-functions-render/render-frontmatter-properties.js   changed: data-action, data-tip
+index.html                                                     changed: the menu, inside #file-content-modal
+public/style.css                                               changed: @import of the new CSS file
+public/css/property-value-menu.css                             new: where the menu hangs from
 public/css/frontmatter-properties.css                          changed: the copied tick
+public/js/ui/ui-functions-click/property-value-menu.js         new: the pill's press — opens the menu
+public/js/ui/ui-functions-click/property-filter-click.js       changed: the "add to filter" item's handler
+public/js/ui/ui-functions-click/property-value-copy.js         new: the "copy" item's handler
+public/js/ui/ui-functions-render/render-frontmatter-properties.js   changed: data-action, data-tip
 public/js/ui/event-listeners-add.js                            changed: the action map
+manifest.json                                                  changed: minor version
 ```
 
-**Why there.** `ui-functions-click/` holds one file per user action, and this feature is three
-actions: open the menu, add to filter, copy. Each gets its own file there, and the two menu items
-are kept apart from the menu so either can be reached from somewhere else later without the menu.
-The generic popup machinery stays in `autocomplete/`, which already owns the popup session for every
-host — putting an `openActionMenu` anywhere else would be a second owner of `_popup`, and the
-"only one popup open" guarantee would go with it. Nothing goes into `services/`: none of it is
-business logic, and the filter's own logic already lives in `ui-functions-search/`. The tick belongs
-to the pill, so its CSS goes in the pill's component file, `frontmatter-properties.css`.
+**Why there.** `ui-functions-click/` holds one file per user action, and this feature is three: open
+the menu, add to filter, copy. The range copy menu keeps its items' handlers in the same file as its
+opener because they are one line each; here the two items each have real work, and "add a property
+filter" already has its own file, so each action keeps one. Nothing goes into `services/`: none of it
+is business logic, and the filter's own logic already lives in `ui-functions-search/`. The menu's CSS
+is a new component file, as CLAUDE.md asks, holding only where it hangs from — the look is
+`menu.css`'s. The tick belongs to the pill, so its CSS goes in the pill's component file.
 
 Not created: a generic `clipboard.js`. CLAUDE.md says not to make a helper for logic used once, and
-the two copies the app already has each need something different (§4.4).
+the two copies the app already has each need something different (§4.5).
 
 ---
 
@@ -192,59 +153,68 @@ In `renderPill()`:
 - `data-action="property-filter"` becomes `data-action="property-value-menu"`.
 - `data-tip="search ${property}: ${value}"` is **removed**. It described the press, and the press no
   longer searches; the menu now says what is on offer, at the moment it matters. Removing it is also
-  what lets the pill be the menu's anchor (§2.2).
+  what lets the pill be the menu's anchor (§2.3).
 - Add `aria-haspopup="menu"`, which costs nothing and says what the press does.
-- `data-property` and `data-value` stay exactly as they are — both menu items read them, and they are
+- `data-property` and `data-value` stay exactly as they are — the menu reads them, and they are
   already escaped.
 
 Update the JSDoc of `renderPill()` and `renderPropertyValue()`, which both say a press filters.
 
-### 4.2 `ui-functions-click/property-value-menu.js` (new)
+### 4.2 `index.html`
 
-The handler the delegate calls. Thin, as an event handler must be:
+Inside `#file-content-modal`, after its content:
 
-```js
-const ACTIONS = {
-    'add to filter': pill => addPropertyFilter(pill.dataset.property, pill.dataset.value),
-    'copy': copyPropertyValue,
-};
-
-/**
- * Opens the action menu under a front matter value pill in the note's HTML view. A pill with an
- * empty value has nothing to filter by, so it offers copy alone.
- * @param {MouseEvent} evt
- * @param {HTMLElement} target - The pill, carrying data-property and data-value.
- * @returns {void}
- */
-export function handlePropertyValueMenu(evt, target) {
-    const labels = Object.keys(ACTIONS).filter(label => target.dataset.value || label === 'copy');
-    openActionMenu(labels, target, label => ACTIONS[label](target));
-}
+```html
+<!-- The menu a front matter value pill opens in the HTML view. Inside the dialog because
+     showModal() makes everything outside it inert: a popover out there paints and takes no
+     clicks. plans/property-value-menu.md §2.2. -->
+<div id="property-value-menu" class="app-menu" popover>
+  <button type="button" class="app-menu-item" data-action="property-value-filter">add to filter</button>
+  <button type="button" class="app-menu-item" data-action="property-value-copy">copy</button>
+</div>
 ```
 
-Each action is handed the pill: add to filter reads the two strings off it, and copy needs the
-element as well, to put its tick on (§4.4). The label is the key, so the order of the menu is the
-order of this object, and a third item later is one line here. Labels pass through `createPopup`'s
-`highlightMatch` with an empty query, which escapes them and highlights nothing.
-
-### 4.3 `ui-functions-click/property-filter-click.js` (changed)
-
-`handlePropertyFilterClick(evt, target)` becomes `addPropertyFilter(property, value)`: the same two
-lines, taking the two strings rather than reading them off an element. It is no longer in the
-delegate's map. Keep the file and its name — it is still "add a property filter" — and update its
-JSDoc. The `console.error` guard goes: the menu only offers this item when there is a value, and
-CLAUDE.md asks for no error handling for impossible cases.
-
-### 4.4 `ui-functions-click/property-value-copy.js` (new)
+### 4.3 `ui-functions-click/property-value-menu.js` (new)
 
 ```js
 /**
- * Puts a front matter value pill's value on the clipboard, through the browser's copy event, and
- * ticks the pill for a moment.
- * @param {HTMLElement} pill - The pill, carrying data-value.
+ * Opens the action menu under a front matter value pill in the note's HTML view.
+ * @param {MouseEvent} evt
+ * @param {HTMLElement} pill - The pill, carrying data-property and data-value.
  * @returns {void}
  */
-export function copyPropertyValue(pill) { … }
+export function handlePropertyValueMenuOpen(evt, pill) { … }
+```
+
+- Copies `data-property` and `data-value` onto the menu, as the column menu writes its
+  `data-property` — the item handlers read them back from there.
+- Moves the anchor name to this pill (§2.3), and keeps the pill in a module variable — the same
+  arrangement as the column menu's `_anchorCell`. Copy reads it to put its tick on (§4.5).
+- Hides "add to filter" when the value is empty: `item.hidden = !pill.dataset.value`. Hidden, not
+  greyed out — there is nothing it could ever do on that pill.
+- `showPopover()`, then focuses the first visible item, as the column menu does, so Tab moves through
+  the items and Enter chooses one.
+
+Also exports `propertyValueMenuPill()` for copy, and nothing else: the menu element itself is looked
+up by id where needed, as `range-copy-menu.js` does.
+
+### 4.4 `ui-functions-click/property-filter-click.js` (changed)
+
+`handlePropertyFilterClick` becomes the "add to filter" item's handler: it reads `data-property` and
+`data-value` off `#property-value-menu` rather than off the clicked element, calls `hidePopover()`,
+then filters as now. Keep the file and its name — it is still "add a property filter" — and update
+its JSDoc. The `console.error` guard goes: the item is hidden when there is no value, and CLAUDE.md
+asks for no error handling for impossible cases.
+
+### 4.5 `ui-functions-click/property-value-copy.js` (new)
+
+```js
+/**
+ * The "copy" item: puts the menu's value on the clipboard through the browser's copy event, closes
+ * the menu, and ticks the pill for a moment.
+ * @returns {void}
+ */
+export function handlePropertyValueCopy() { … }
 ```
 
 **Through the `copy` event, not `navigator.clipboard.writeText`.** The table's copy settled this (see
@@ -254,9 +224,8 @@ sets `text/plain` to the value and calls `preventDefault()`, then `document.exec
 then the listener removed in a `finally`. The flowchart's code button uses `writeText`; that is not
 copied here, for that reason.
 
-- **User activation:** the menu chooses on `mousedown` (popup.js) or on `keydown` (Enter), and both
-  grant it, so `execCommand('copy')` is allowed. This is the same condition the table's copy button
-  already relies on.
+- **User activation:** the item is chosen by a click, or by Enter on the focused button, and both
+  grant it, so `execCommand('copy')` is allowed — the condition the table's copy menu relies on.
 - **It ends the table's copy outline, and should.** `handleRangeCopy` is the document's other `copy`
   listener; with focus in the modal it is "someone else's copy", so it calls `clearCopiedCells()` and
   leaves the clipboard alone. CLAUDE.md: the outline goes with "another copy, here or anywhere in the
@@ -265,7 +234,7 @@ copied here, for that reason.
 
 **The sign that it worked is on the pill.** The menu has closed by the time the copy is done, and the
 pill is where the eye already is. The report line, where the table's copy reports, sits behind the
-open modal, so it is not used. `copyPropertyValue` sets `data-copied` on the pill and removes it after
+open modal, so it is not used. The handler sets `data-copied` on the pill and removes it after
 1.5s — the flowchart code button's `TICK_MS`, so both copies tick for the same time.
 
 In `frontmatter-properties.css`:
@@ -285,14 +254,45 @@ In `frontmatter-properties.css`:
   reads better are all open. Take a screenshot of a ticked pill in light and dark, on a short value
   and on a long one that wraps, and settle the look from those before the feature is called done.
 
-### 4.5 `event-listeners-add.js`
+### 4.6 `css/property-value-menu.css` (new)
 
-- Import `handlePropertyValueMenu` from `./ui-functions-click/property-value-menu.js`.
-- In `clickActionHandlers`, replace `'property-filter': handlePropertyFilterClick` with
-  `'property-value-menu': handlePropertyValueMenu`, and drop the old import.
-- Nothing else: the outside-click and the keys are already wired through the autocomplete.
+Where the menu hangs from, and nothing else — as `range-copy-menu.css` is:
 
-### 4.6 `manifest.json`
+```css
+#property-value-menu {
+    position: fixed;
+}
+
+/* Above the small-screen breakpoint only, as menu.css requires of every menu: below it the menu is
+   a sheet across the bottom, and an id-level rule here would outrank the sheet's insets. */
+@media (min-width: 601px) {
+    #property-value-menu {
+        position-anchor: --property-value-menu;
+        inset: auto;
+        top: anchor(bottom);
+        left: anchor(left);
+        margin: 4px 0 0;
+        position-try-fallbacks: flip-block, flip-inline;
+    }
+}
+```
+
+The fallbacks open it upwards near the bottom of the modal and leftwards near its right edge. Add the
+`@import` to `public/style.css` beside `range-copy-menu.css`.
+
+### 4.7 `event-listeners-add.js`
+
+In `clickActionHandlers`, replace `'property-filter': handlePropertyFilterClick` with:
+
+```js
+'property-value-menu': handlePropertyValueMenuOpen,
+'property-value-filter': handlePropertyFilterClick,
+'property-value-copy': handlePropertyValueCopy,
+```
+
+and the imports to match. Nothing else: dismissal and Escape are the browser's.
+
+### 4.8 `manifest.json`
 
 Bump the minor version, as every change does.
 
@@ -301,40 +301,39 @@ Bump the minor version, as every change does.
 ## 5. Checking it
 
 **Screenshots, as CLAUDE.md asks for a new feature** — of the menu open under a pill in the HTML
-view; under a pill near the bottom of the modal (the flip-up fallback); under a pill near the right
-edge (flip-left); **after scrolling the note with the menu open**, to see it stay with its pill
-(§2.2); and of a pill wearing the copied tick.
+view; under a pill near the bottom of the modal (flipped up); under a pill near the right edge
+(flipped left); after scrolling the note with the menu open, to see it stay with its pill; at phone
+width, where it is the bottom sheet; and of a pill wearing the copied tick (§4.5). Look too at
+`.app-menu`'s backdrop over the open modal — the column menu has the same backdrop over the table,
+and it should read the same here.
 
 **One new level-2 spec, `tests/2-behaviour/64-property-value-menu.spec.js`** — no spec covers the
 properties panel today, so this is a new area rather than a test squeezed into another one. Level 2,
 because nothing here writes a note. It holds the things that could break silently:
 
-1. A press on a pill opens a menu of `add to filter` and `copy`, and adds **no** filter.
+1. A press on a pill opens the menu with `add to filter` and `copy`, and adds **no** filter.
 2. `add to filter` adds the `property:value` filter the press used to add, and closes the menu.
 3. `copy` puts the value on the clipboard (read with `navigator.clipboard.readText()` after granting
    `clipboard-read` in the test's context), closes the menu, and puts `data-copied` on the pill.
-4. A pill with an empty value offers `copy` alone.
+4. A pill with an empty value shows `copy` alone.
 5. Escape closes the menu **and leaves the note open**.
 6. A press elsewhere in the modal closes it.
+7. **An item can actually be pressed** — 2 and 3 cover it, and are the test that fails if the menu is
+   ever moved outside the dialog (§2.2). Press with `locator.click()`, never `dispatchEvent`, which
+   would reach an inert element and pass anyway.
 
-Not tested: the arrow keys and Tab, which are the completions' and already covered by
-`22-tag-autocomplete.spec.js`; the menu following its pill on scroll, which is the browser's anchor
-positioning and is checked by the screenshot.
-
-Run: `npm test tests/2-behaviour/64-property-value-menu.spec.js tests/2-behaviour/22-tag-autocomplete.spec.js`
-— level 1, the new spec, and the autocomplete's spec, since its session gained a kind.
+Run: `npm test tests/2-behaviour/64-property-value-menu.spec.js` — level 1 plus the new spec.
 
 ---
 
 ## 6. CLAUDE.md, when it is built
 
-- The file map's `public/js/autocomplete/` row: "The completion popup: one session, three hosts" →
-  one session, and an action menu as well as the three completion hosts.
-- Add rows for `property-value-menu.js` and `property-value-copy.js`.
-- A short section, under the autocomplete's paragraph in *What a table cell may contain* or as its
-  own heading, saying: **an action menu is a session of the autocomplete popup, `_kind = 'action'`,
-  anchored to the element pressed (which must therefore carry no `data-tip`), and a new menu of that
-  size is a new `openActionMenu` caller, not a new popup.** That is the rule this plan exists to set;
-  without it the next menu gets built from scratch.
+- Add rows to the file map for `property-value-menu.js`, `property-value-copy.js` and
+  `css/property-value-menu.css`.
+- One paragraph, near *A view's own control row* or as its own short heading: **a menu opened from
+  inside the note's modal is an `.app-menu` popover declared inside `#file-content-modal`** — inside
+  because `showModal()` makes everything else inert, and a popover rather than a dialog because a
+  popover inside the dialog is not. That is the rule this plan finds; without it the next menu in the
+  modal is declared beside the others at the bottom of `index.html`, and swallows every click.
 
 Move this plan to `plans/completed/` when it is done.
