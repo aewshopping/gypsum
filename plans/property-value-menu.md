@@ -280,6 +280,10 @@ In `frontmatter-properties.css`:
   hold markup, and adding a hidden `<svg>` to every pill in every note to show it on one is the
   larger cost. If it does not sit well beside the app's drawn icons, the alternative is a
   `mask-image` of the tick symbol on the same pseudo-element.
+- **How the tick looks is to be decided from screenshots, not from this plan.** Its size, where it
+  sits on the corner, its colours against a pill in both themes, and whether `✓` or the drawn symbol
+  reads better are all open. Take a screenshot of a ticked pill in light and dark, on a short value
+  and on a long one that wraps, and settle the look from those before the feature is called done.
 
 ### 4.5 `event-listeners-add.js`
 
