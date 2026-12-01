@@ -42,7 +42,8 @@ After this change the pill is a `<button>`, and a press opens a small menu under
 - **It works from the keyboard.** The pill is a button, so Tab reaches it and Enter or Space opens
   the menu; Tab moves through the items, and closing the menu — Escape, or choosing an item — puts
   focus back on the pill (§2.3). A second Escape then closes the note, as it does today.
-- **The pill keeps a tooltip**, now `filter or copy` — it describes the press, which opens a menu.
+- **The pill keeps a tooltip**, now `property actions` — generic, so it stays true whichever items
+  the menu shows for a value.
 
 **Out of scope:** a third item; the same menu on the tag pills in the note's body; a menu anywhere
 outside the properties panel.
@@ -196,7 +197,7 @@ In `renderPill()`:
 - The `<span>` becomes `<button type="button">`, keeping its classes (`tag tag-pill`) so it looks as
   it did.
 - `data-action="property-filter"` becomes `data-action="property-value-menu"`.
-- `data-tip` stays, reworded to `filter or copy`: it described the press, and the press now opens a
+- `data-tip` stays, reworded to `property actions`: it described the press, and the press now opens a
   menu. The value it used to name moves into the filter item's label (§1).
 - Add `aria-haspopup="menu"`.
 - `data-property` and `data-value` stay exactly as they are — the menu reads them, and they are

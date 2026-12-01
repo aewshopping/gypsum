@@ -11,7 +11,7 @@ import { escapeHtml } from './escape-html.js';
 function renderPill(property, rawValue) {
     const valueText = escapeHtml(String(rawValue));
     const propertyText = escapeHtml(property);
-    return `<button type="button" class="tag tag-pill" data-action="property-value-menu" aria-haspopup="menu" data-property="${propertyText}" data-value="${valueText}" data-prop="${propertyText}" data-tip="filter or copy">${valueText}</button>`;
+    return `<button type="button" class="tag tag-pill" data-action="property-value-menu" aria-haspopup="menu" data-property="${propertyText}" data-value="${valueText}" data-prop="${propertyText}" data-tip="property actions">${valueText}</button>`;
 }
 
 /**
