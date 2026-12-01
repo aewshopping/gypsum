@@ -2,8 +2,8 @@ import { parseYaml } from '../../services/file-parsing/yaml-parse.js';
 import { escapeHtml } from './escape-html.js';
 
 /**
- * Renders a single value as a clickable, tag-style pill. Clicking it triggers a search
- * filter for `property:value`, the same syntax and pathway the search box uses.
+ * Renders a single value as a tag-style pill: a button that opens the value's menu — filter by it,
+ * or copy it (property-value-menu.js). See plans/completed/property-value-menu.md.
  * @param {string} property - The property name the value belongs to.
  * @param {*} rawValue - The individual value to render (already scalar — not an array).
  * @returns {string} The HTML string for the pill.
@@ -11,13 +11,14 @@ import { escapeHtml } from './escape-html.js';
 function renderPill(property, rawValue) {
     const valueText = escapeHtml(String(rawValue));
     const propertyText = escapeHtml(property);
-    return `<span class="tag tag-pill" data-action="property-filter" data-property="${propertyText}" data-value="${valueText}" data-prop="${propertyText}" data-tip="search ${propertyText}: ${valueText}">${valueText}</span>`;
+    return `<button type="button" class="tag tag-pill" data-action="property-value-menu" aria-haspopup="menu" data-property="${propertyText}" data-value="${valueText}" data-prop="${propertyText}" data-tip="filter or copy">${valueText}</button>`;
 }
 
 /**
  * Renders the HTML for a single property value, based on its type.
- * All values are rendered as clickable, tag-style pills — one pill per array item, or a
- * single pill for a scalar value; null is rendered as blank (nothing to search for).
+ * All values are rendered as tag-style pills — one pill per array item, or a single pill for a
+ * scalar value. null and '' are rendered as blank: a pill with no text is too small to press, and
+ * there is nothing in it to filter by or copy.
  * @param {string} property - The property name the value belongs to.
  * @param {*} value - The property value, as produced by parseYaml.
  * @returns {string} The HTML string for the value cell.
@@ -26,7 +27,7 @@ function renderPropertyValue(property, value) {
     if (Array.isArray(value)) {
         return value.map(item => renderPill(property, item)).join('');
     }
-    if (value === null) {
+    if (value === null || value === '') {
         return '';
     }
     if (typeof value === 'object') {

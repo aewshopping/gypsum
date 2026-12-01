@@ -1285,6 +1285,25 @@ screen; the sort button at the right of the count line above the file list (`.ou
   nothing else, and taking the row apart under one would drop focus off a button mid-press — the
   same reason `markUndoState()` moves undo and redo by hand rather than waiting for a render.
 
+### A menu inside the note's modal
+
+**A menu opened from inside the note's modal is an `.app-menu` popover declared inside
+`#file-content-modal`** — inside because `showModal()` makes everything outside it inert, and a
+popover rather than a dialog because a popover inside the dialog is not. Declared beside the other
+menus at the bottom of `index.html`, it paints in the top layer and swallows every click. The first
+is the front matter value menu: a value pill in the HTML view is a `<button>` that opens it — filter
+by the value, or copy it. See `plans/completed/property-value-menu.md`.
+
+- **Opened with `showPopover({ source: pill })`, it needs no `anchor-name`.** The source is the
+  popover's implicit anchor, so `position-anchor: auto` finds it, and focus goes back to it when the
+  popover closes. Nothing writes an anchor name, so the pill keeps its tooltip, which does.
+- **It sits outside `#moving-file-content-container`**, whose text is emptied on close and whose box
+  the open and close animation snapshots.
+- **`property-filter` is still the load nudges' action**, reading its pair off the pressed element;
+  the menu's filter item is `handlePropertyValueFilter`, which hands it the menu instead.
+- **Copy goes through the `copy` event**, as the table's does, and ticks the pill for a moment. The
+  table's copy listener runs first and takes its copy outline off, which it should.
+
 ### Pinning a note
 
 A pin on a card (cards, peek and search view) moves the note to the top of the order — shown on hover
@@ -1445,6 +1464,9 @@ linked in `project`". See `plans/completed/table-linked-properties.md`.
 | `public/js/ui/ui-functions-render/` | Rendering utilities and orchestrator |
 | `public/js/autocomplete/` | The completion popup: one session, three hosts — the editor, a table cell, the searchbox |
 | `public/js/ui/ui-functions-render/render-internal-link.js` | A `[[link]]` as HTML: the anchor, and the scan that finds them in a value |
+| `public/js/ui/ui-functions-click/property-value-menu.js` | A front matter value pill's menu in the note's HTML view: opening it under the pill |
+| `public/js/ui/ui-functions-click/property-value-copy.js` | The value menu's copy item: the value onto the clipboard, and the pill's tick |
+| `public/css/property-value-menu.css` | Where the value menu hangs: from the pill, as the popover's source |
 | `public/js/ui/ui-functions-click/column-stick.js` | How many leading columns stick left while the table scrolls sideways |
 | `public/js/ui/ui-functions-click/linked-column-*.js` | The linked column dialog: keeping it up to date, save, delete |
 | `public/js/ui/ui-functions-render/render-undo-buttons.js` | Undo, redo and the undo history buttons for the table's control row; the history button alone for the flowchart's |

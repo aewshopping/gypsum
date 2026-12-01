@@ -1,6 +1,6 @@
 # Plan: an action menu on a front matter value in the note's HTML view
 
-Status: **not started**
+Status: **done**
 
 ---
 
@@ -218,7 +218,7 @@ A direct child of `#file-content-modal`, after `#moving-file-content-container` 
 <!-- The menu a front matter value pill opens in the HTML view. In the dialog because showModal()
      makes everything outside it inert: a popover out there paints and takes no clicks. Outside
      #moving-file-content-container, whose content is cleared and whose box the open and close
-     animation snapshots. plans/property-value-menu.md §2.2. -->
+     animation snapshots. plans/completed/property-value-menu.md §2.2. -->
 <div id="property-value-menu" class="app-menu" popover>
   <button type="button" class="app-menu-item" data-action="property-value-filter"></button>
   <button type="button" class="app-menu-item" data-action="property-value-copy">copy</button>
@@ -250,11 +250,12 @@ up by id where needed, as `range-copy-menu.js` does.
 
 ### 4.4 `ui-functions-click/property-filter-click.js` (changed)
 
-`handlePropertyFilterClick` becomes the filter item's handler: it reads `data-property` and
-`data-value` off `#property-value-menu` rather than off the clicked element, calls `hidePopover()`,
-then filters as now. Keep the file and its name — it is still "add a property filter" — and update
-its JSDoc. The `console.error` guard goes: no pill is drawn without a value (§4.1), and CLAUDE.md asks
-for no error handling for impossible cases.
+**Built differently from the first draft of this section.** `handlePropertyFilterClick` and its
+`property-filter` action are not only the pill's: the load message's issue nudges (`2 yaml errors`,
+in `load-progress-finish.js` and `output-report.js`) press it with `data-property` and `data-value` on
+the nudge itself. Turning it into the menu item's handler broke them, which level 1 caught. So it is
+left as it was, and the file gains `handlePropertyValueFilter`, the filter item's handler: it closes
+the menu and calls `handlePropertyFilterClick` with the menu as the element carrying the pair.
 
 ### 4.5 `ui-functions-click/property-value-copy.js` (new)
 
@@ -336,11 +337,11 @@ The fallbacks open it upwards near the bottom of the modal and leftwards near it
 
 ### 4.7 `event-listeners-add.js`
 
-In `clickActionHandlers`, replace `'property-filter': handlePropertyFilterClick` with:
+In `clickActionHandlers`, keep `'property-filter': handlePropertyFilterClick` (§4.4) and add:
 
 ```js
 'property-value-menu': handlePropertyValueMenuOpen,
-'property-value-filter': handlePropertyFilterClick,
+'property-value-filter': handlePropertyValueFilter,
 'property-value-copy': handlePropertyValueCopy,
 ```
 

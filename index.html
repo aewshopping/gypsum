@@ -334,6 +334,15 @@
 
       </div>
     </div>
+
+    <!-- The menu a front matter value pill opens in the HTML view. In the dialog because showModal()
+         makes everything outside it inert: a popover out there paints and takes no clicks. Outside
+         #moving-file-content-container, whose content is cleared and whose box the open and close
+         animation snapshots. plans/completed/property-value-menu.md §2.2. -->
+    <div id="property-value-menu" class="app-menu" popover>
+      <button type="button" class="app-menu-item" data-action="property-value-filter"></button>
+      <button type="button" class="app-menu-item" data-action="property-value-copy">copy</button>
+    </div>
   </dialog>
 
   <div class="flex-row">

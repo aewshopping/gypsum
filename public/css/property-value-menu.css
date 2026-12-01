@@ -1,0 +1,22 @@
+/* Where the front matter value menu hangs. Its look, and its bottom sheet on a small screen, are
+   .app-menu's, in menu.css; what is here is where it hangs from — as range-copy-menu.css is.
+
+   The anchor is the pill the menu was opened from, as its source (showPopover({ source })), which is
+   what position-anchor: auto finds. No anchor-name is written anywhere. */
+
+#property-value-menu {
+    position: fixed;
+    position-anchor: auto;
+}
+
+/* Above the small-screen breakpoint only, as menu.css requires of every menu: below it the menu is a
+   sheet across the bottom, and an id-level rule here would outrank the sheet's insets. */
+@media (min-width: 601px) {
+    #property-value-menu {
+        inset: auto;
+        top: anchor(bottom);
+        left: anchor(left);
+        margin: 4px 0 0;
+        position-try-fallbacks: flip-block, flip-inline;
+    }
+}

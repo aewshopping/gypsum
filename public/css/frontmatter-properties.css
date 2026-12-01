@@ -24,3 +24,28 @@
 .frontmatter-prop-value {
     overflow-wrap: anywhere;
 }
+
+/* A value pill is a button (it opens the value's menu), drawn as the tag pill it looks like. */
+.frontmatter-prop-value .tag-pill {
+    border: none;
+    text-align: start;
+    position: relative;
+}
+
+/* For a moment after the menu's copy, a tick badge over the pill's top-right corner — over it rather
+   than beside the text, so the pill does not grow and the pills after it do not move. */
+.frontmatter-prop-value .tag-pill[data-copied]::after {
+    content: '\2713';   /* ✓ */
+    position: absolute;
+    top: -0.5em;
+    right: -0.5em;
+    width: 1.3em;
+    height: 1.3em;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 0.85em;
+    line-height: 1;
+    background-color: var(--colour-contr);
+    color: var(--colour-neutral);
+}
