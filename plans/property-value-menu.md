@@ -10,45 +10,69 @@ In the open note's HTML view, the properties panel draws each front matter value
 (`renderFrontmatterProperties()` in `ui-functions-render/render-frontmatter-properties.js`). Today a
 press on a pill adds a `property:value` filter, every time, with nothing asked.
 
-After this change a press opens a small menu under the pill with two items:
+After this change the pill is a `<button>`, and a press opens a small menu under it with two items:
 
-- **add to filter** — what the press does today, unchanged: `parseSearchString(value, property)`
-  then `addFilterThenFindMatches()`. The file list re-renders under the open modal.
+- **filter `property: value`** — the label names the filter it will add (`filter people: ann`), which
+  is what the pill's tooltip used to say. What it does is the press's job today, unchanged:
+  `parseSearchString(value, property)` then `addFilterThenFindMatches()`. The file list re-renders
+  under the open modal.
 - **copy** — puts the pill's value on the clipboard, as plain text, and the pill wears a tick for a
   moment to say so.
 
 - **Left click only.** It is the pill's ordinary press, through the ordinary `click` delegate. No
   `contextmenu` listener, and right click keeps the browser's own menu.
-- **Labels are lower case** — `add to filter` and `copy` — as every other menu in the app is
-  (`copy with headers`, `delete column`, `remove from layout`).
+- **Labels are lower case** — `filter people: ann` and `copy` — as every other menu in the app is
+  (`copy with headers`, `delete column`, `remove from layout`). The filter item's label is written
+  each time the menu opens, from the pill's `data-property` and `data-value`, as `textContent` — so
+  nothing needs escaping.
 - **One pill, one value.** A list is already drawn as one pill per item, so copy copies that item
-  and add to filter filters by that item, as the press does today. An object value is already
+  and the filter item filters by that item, as the press does today. An object value is already
   drawn as its JSON text and is copied as that text.
 - **Copy copies the value only**, not `people: ann`. The value is what a person pastes somewhere
-  else; the `property:value` form is the search box's syntax and add to filter is the way to that.
-- **A pill whose value is empty offers copy alone.** There is nothing to filter by, and an item that
-  silently does nothing is worse than no item.
+  else; the `property:value` form is the search box's syntax and the filter item is the way to that.
+- **An empty string draws no pill**, as `null` and `[]` already draw none. `key: ""` used to draw a
+  pill with no text — a few pixels of padding, hard to press, with nothing to filter by and nothing
+  worth copying. So every pill has a value, and both items always apply.
 - **A second press on the same pill reopens the menu**, rather than toggling it shut. The browser's
   light dismiss closes the popover on the press, and the pill's handler then opens it again in the
   same place — the column menu has exactly this, and says so in `handleColumnMenuOpen`.
 - **The history view gets it too.** A past version is drawn into the same modal through the same
-  `parseContent()`, so its pills open the same menu.
+  `parseContent()`, so its pills open the same menu. Filtering by a past version's value may match
+  no note today; that is expected, not a bug.
+- **It works from the keyboard.** The pill is a button, so Tab reaches it and Enter or Space opens
+  the menu; Tab moves through the items, and closing the menu — Escape, or choosing an item — puts
+  focus back on the pill (§2.3). A second Escape then closes the note, as it does today.
+- **The pill keeps a tooltip**, now `filter or copy` — it describes the press, which opens a menu.
 
 **Out of scope:** a third item; the same menu on the tag pills in the note's body; a menu anywhere
 outside the properties panel.
 
-**Deliberately left out, possibly revisited later: opening the menu from the keyboard.** A pill is a
-`<span>` and takes no focus today, so this is no regression — but a menu is exactly the kind of
-control that ought to be reachable from the keyboard, and making the pills focusable is the change
-that would allow it.
+### 1.0 Why a button
+
+A pill was a `<span>` with a `data-action`. A button is what it is — something pressed that opens a
+menu — and making it one is what gives the rest of this plan for free:
+
+- **Focus.** A span takes none, so after the menu closed focus fell to the dialog or the body. A
+  button opened as the popover's `source` gets focus back when the popover closes (§2.3).
+- **The keyboard.** Tab and Enter/Space need no code — a button's keyboard press is a `click` with
+  `detail === 0`, through the ordinary delegate.
+- **The anchor.** `showPopover({ source: pill })` makes the pill the menu's anchor, so no
+  `anchor-name` is written on anything and the tooltip, which writes one inline, cannot clash with it
+  (§2.3).
+- **`aria-haspopup="menu"`** means something on a button; on a span with no role it did not.
+
+**Accepted costs.** Every pill in the panel is a tab stop, so a long list puts many between the
+note's header and its text. A button's text cannot be drag-selected, so a value can no longer be
+selected by hand from the panel — the copy item is the answer to that. And a front matter pill and a
+`#tag` pill now differ in kind, not only in behaviour (§1.1).
 
 ### 1.1 To consider: a different look for front matter pills
 
 After this change two pills that look alike do different things. A `#tag` pill in the note's body
-still filters on one press; a front matter pill opens a menu. That is accepted for now. The obvious
-way to deal with it, if it proves confusing, is to **give the front matter pills a visibly different
-look** from tag pills, so the different behaviour is signalled before the press. Not decided whether
-separating them visually is wanted — note it, try the feature, and come back to it.
+is still a span that filters on one press; a front matter pill is a button that opens a menu. That
+is accepted for now. The obvious way to deal with it, if it proves confusing, is to **give the front
+matter pills a visibly different look** from tag pills, so the different behaviour is signalled
+before the press. Not decided whether separating them visually is wanted — note it, try the feature, and come back to it.
 
 ---
 
@@ -94,25 +118,44 @@ the dialog is not inert.** Checked in Chromium before this plan was written:
 | Escape with it open | Closes the popover only; the dialog stays open |
 | Popover outside the modal dialog | Click blocked |
 
-So the menu goes in `index.html` **inside `#file-content-modal`**, with a comment saying why. The
-modal's own close-on-outside-press (`handeCloseModalOutside`) only fires when the press lands on the
-dialog element itself, so a press on a menu item does not close the note.
+And with `.app-menu`'s `::backdrop` drawn — checked separately, since the table above used a bare
+popover. The backdrop does not swallow presses: the press light-dismisses the menu and still reaches
+what is under it.
 
-### 2.3 Anchored to the pill itself
+| Press, with the menu open | Result |
+|---|---|
+| The same pill | Menu closes, the pill's click fires — so the handler reopens it |
+| Another pill | That pill's click fires — the menu reopens under it in one press |
+| The note's text | Menu closes; the note stays open |
+| Outside the modal box | The click reaches the dialog, so the note closes — as today |
+| A menu item | The item's click fires |
 
-The handler writes `anchor-name: --property-value-menu` inline on the pressed pill, and
-`property-value-menu.css` sets `position-anchor: --property-value-menu` on the menu. Anchored to the
-pill rather than to a proxy parked over it, because the browser then keeps the menu with the pill as
-the note scrolls (§2.2's second row) — the column menu needs a proxy only because its header is moved
-by a transform, which a pill is not.
+So the menu goes in `index.html` **as a direct child of `#file-content-modal`, after
+`#moving-file-content-container`**, with a comment saying why. Not inside `#modal-content-text`,
+which `doClose()` and `load-file-content.js` empty with `innerHTML = ''`; and not inside
+`#moving-file-content-container`, which carries the view-transition name, so the menu stays out of
+the open and close animation's snapshot. The modal's own close-on-outside-press
+(`handeCloseModalOutside`) only fires when the press lands on the dialog element itself, so a press
+on a menu item does not close the note.
 
-- **Only one element may carry the name.** The handler remembers the pill it last anchored to and
-  removes the inline `anchor-name` from it before writing it on the new one. A pill left carrying it
-  after the menu closes is harmless: nothing else uses the name.
-- **It is only safe because the pill loses its `data-tip`** (§4.1). The tooltip writes `anchor-name`
-  inline on whatever it points at, which would overwrite this one — the reason `ac-picker.css`
-  anchors the searchbox popup to `.searchbox-container` rather than to `#searchbox`. If the pill ever
-  gains a tooltip again, the anchor has to move to a wrapper.
+### 2.3 Anchored to the pill, as its `source`
+
+The handler opens the menu with `showPopover({ source: pill })`, and `property-value-menu.css` sets
+`position-anchor: auto` on it. The `source` makes the pill the popover's invoker, and an invoker is
+the popover's implicit anchor, so `anchor(bottom)` and `anchor(left)` resolve against the pill with
+no `anchor-name` written anywhere. Checked in Chromium (158) before this was written: the menu sits
+flush under the pill, and Escape puts focus back on it.
+
+- **No anchor name to manage.** Nothing is written on the pill and nothing has to be taken off the
+  last one, so there is no module variable for anchoring.
+- **The tooltip cannot clash with it.** `tooltip.js` writes `anchor-name` inline on whatever it
+  points at; with no named anchor here, there is nothing for that to overwrite. So the pill keeps
+  its `data-tip`.
+- **It moves with the pill** as the note scrolls (§2.2's second row) — anchored to the pill rather
+  than to a proxy parked over it. The column menu needs a proxy only because its header is moved by
+  a transform, which a pill is not.
+- **Focus comes back to the pill** when the popover closes, because the pill invoked it. That is
+  what a button makes possible and a span did not (§1.0).
 
 ---
 
@@ -122,17 +165,17 @@ by a transform, which a pill is not.
 index.html                                                     changed: the menu, inside #file-content-modal
 public/style.css                                               changed: @import of the new CSS file
 public/css/property-value-menu.css                             new: where the menu hangs from
-public/css/frontmatter-properties.css                          changed: the copied tick
+public/css/frontmatter-properties.css                          changed: the pill as a button, the copied tick
 public/js/ui/ui-functions-click/property-value-menu.js         new: the pill's press — opens the menu
-public/js/ui/ui-functions-click/property-filter-click.js       changed: the "add to filter" item's handler
+public/js/ui/ui-functions-click/property-filter-click.js       changed: the filter item's handler
 public/js/ui/ui-functions-click/property-value-copy.js         new: the "copy" item's handler
-public/js/ui/ui-functions-render/render-frontmatter-properties.js   changed: data-action, data-tip
+public/js/ui/ui-functions-render/render-frontmatter-properties.js   changed: a button, data-action, data-tip, no '' pill
 public/js/ui/event-listeners-add.js                            changed: the action map
 manifest.json                                                  changed: minor version
 ```
 
 **Why there.** `ui-functions-click/` holds one file per user action, and this feature is three: open
-the menu, add to filter, copy. The range copy menu keeps its items' handlers in the same file as its
+the menu, filter, copy. The range copy menu keeps its items' handlers in the same file as its
 opener because they are one line each; here the two items each have real work, and "add a property
 filter" already has its own file, so each action keeps one. Nothing goes into `services/`: none of it
 is business logic, and the filter's own logic already lives in `ui-functions-search/`. The menu's CSS
@@ -150,26 +193,34 @@ the two copies the app already has each need something different (§4.5).
 
 In `renderPill()`:
 
+- The `<span>` becomes `<button type="button">`, keeping its classes (`tag tag-pill`) so it looks as
+  it did.
 - `data-action="property-filter"` becomes `data-action="property-value-menu"`.
-- `data-tip="search ${property}: ${value}"` is **removed**. It described the press, and the press no
-  longer searches; the menu now says what is on offer, at the moment it matters. Removing it is also
-  what lets the pill be the menu's anchor (§2.3).
-- Add `aria-haspopup="menu"`, which costs nothing and says what the press does.
+- `data-tip` stays, reworded to `filter or copy`: it described the press, and the press now opens a
+  menu. The value it used to name moves into the filter item's label (§1).
+- Add `aria-haspopup="menu"`.
 - `data-property` and `data-value` stay exactly as they are — the menu reads them, and they are
   already escaped.
 
-Update the JSDoc of `renderPill()` and `renderPropertyValue()`, which both say a press filters.
+In `renderPropertyValue()`, an empty string returns `''`, as `null` does (§1). Update the JSDoc of
+both, which say a press filters and that a pill is a span.
+
+In `frontmatter-properties.css`, the pill as a button: `border: none` and `text-align: start`.
+`base.css` already gives every button the surrounding font, and `.tag`/`.tag-pill` its colours,
+padding and size — check in a screenshot that it is indistinguishable from before, and that its
+focus ring reads well.
 
 ### 4.2 `index.html`
 
-Inside `#file-content-modal`, after its content:
+A direct child of `#file-content-modal`, after `#moving-file-content-container` (§2.2):
 
 ```html
-<!-- The menu a front matter value pill opens in the HTML view. Inside the dialog because
-     showModal() makes everything outside it inert: a popover out there paints and takes no
-     clicks. plans/property-value-menu.md §2.2. -->
+<!-- The menu a front matter value pill opens in the HTML view. In the dialog because showModal()
+     makes everything outside it inert: a popover out there paints and takes no clicks. Outside
+     #moving-file-content-container, whose content is cleared and whose box the open and close
+     animation snapshots. plans/property-value-menu.md §2.2. -->
 <div id="property-value-menu" class="app-menu" popover>
-  <button type="button" class="app-menu-item" data-action="property-value-filter">add to filter</button>
+  <button type="button" class="app-menu-item" data-action="property-value-filter"></button>
   <button type="button" class="app-menu-item" data-action="property-value-copy">copy</button>
 </div>
 ```
@@ -188,23 +239,22 @@ export function handlePropertyValueMenuOpen(evt, pill) { … }
 
 - Copies `data-property` and `data-value` onto the menu, as the column menu writes its
   `data-property` — the item handlers read them back from there.
-- Moves the anchor name to this pill (§2.3), and keeps the pill in a module variable — the same
-  arrangement as the column menu's `_anchorCell`. Copy reads it to put its tick on (§4.5).
-- Hides "add to filter" when the value is empty: `item.hidden = !pill.dataset.value`. Hidden, not
-  greyed out — there is nothing it could ever do on that pill.
-- `showPopover()`, then focuses the first visible item, as the column menu does, so Tab moves through
-  the items and Enter chooses one.
+- Writes the filter item's label: `filter ${property}: ${value}`, as `textContent`.
+- Keeps the pill in a module variable, for copy to put its tick on (§4.5). Nothing else needs it:
+  the anchor is the popover's `source`.
+- `showPopover({ source: pill })` (§2.3), then focuses the first item, as the column menu does, so
+  Tab moves through the items and Enter chooses one.
 
 Also exports `propertyValueMenuPill()` for copy, and nothing else: the menu element itself is looked
 up by id where needed, as `range-copy-menu.js` does.
 
 ### 4.4 `ui-functions-click/property-filter-click.js` (changed)
 
-`handlePropertyFilterClick` becomes the "add to filter" item's handler: it reads `data-property` and
+`handlePropertyFilterClick` becomes the filter item's handler: it reads `data-property` and
 `data-value` off `#property-value-menu` rather than off the clicked element, calls `hidePopover()`,
 then filters as now. Keep the file and its name — it is still "add a property filter" — and update
-its JSDoc. The `console.error` guard goes: the item is hidden when there is no value, and CLAUDE.md
-asks for no error handling for impossible cases.
+its JSDoc. The `console.error` guard goes: no pill is drawn without a value (§4.1), and CLAUDE.md asks
+for no error handling for impossible cases.
 
 ### 4.5 `ui-functions-click/property-value-copy.js` (new)
 
@@ -231,6 +281,10 @@ copied here, for that reason.
   leaves the clipboard alone. CLAUDE.md: the outline goes with "another copy, here or anywhere in the
   page". Do not stop the event's propagation — that would leave the outline claiming a clipboard
   that no longer holds it.
+- **The order of the two listeners is relied on.** Both are on `document`; `handleRangeCopy` was
+  added at start-up, so it runs first, and in this case it returns without `preventDefault()` or
+  setting any data. The one-shot listener, added later, runs second and has the last word. Say so in
+  a comment beside it.
 
 **The sign that it worked is on the pill.** The menu has closed by the time the copy is done, and the
 pill is where the eye already is. The report line, where the table's copy reports, sits behind the
@@ -261,13 +315,13 @@ Where the menu hangs from, and nothing else — as `range-copy-menu.css` is:
 ```css
 #property-value-menu {
     position: fixed;
+    position-anchor: auto;   /* the pill, as the popover's source — §2.3 */
 }
 
 /* Above the small-screen breakpoint only, as menu.css requires of every menu: below it the menu is
    a sheet across the bottom, and an id-level rule here would outrank the sheet's insets. */
 @media (min-width: 601px) {
     #property-value-menu {
-        position-anchor: --property-value-menu;
         inset: auto;
         top: anchor(bottom);
         left: anchor(left);
@@ -301,7 +355,8 @@ Bump the minor version, as every change does.
 ## 5. Checking it
 
 **Screenshots, as CLAUDE.md asks for a new feature** — of the menu open under a pill in the HTML
-view; under a pill near the bottom of the modal (flipped up); under a pill near the right edge
+view; the pill beside a `#tag` pill, to see the button looks as the span did, and focused from the
+keyboard, to see its ring; under a pill near the bottom of the modal (flipped up); under a pill near the right edge
 (flipped left); after scrolling the note with the menu open, to see it stay with its pill; at phone
 width, where it is the bottom sheet; and of a pill wearing the copied tick (§4.5). Look too at
 `.app-menu`'s backdrop over the open modal — the column menu has the same backdrop over the table,
@@ -311,12 +366,13 @@ and it should read the same here.
 properties panel today, so this is a new area rather than a test squeezed into another one. Level 2,
 because nothing here writes a note. It holds the things that could break silently:
 
-1. A press on a pill opens the menu with `add to filter` and `copy`, and adds **no** filter.
-2. `add to filter` adds the `property:value` filter the press used to add, and closes the menu.
+1. A press on a pill opens the menu with `filter people: ann` and `copy`, and adds **no** filter.
+2. The filter item adds the `property:value` filter the press used to add, and closes the menu.
 3. `copy` puts the value on the clipboard (read with `navigator.clipboard.readText()` after granting
    `clipboard-read` in the test's context), closes the menu, and puts `data-copied` on the pill.
-4. A pill with an empty value shows `copy` alone.
-5. Escape closes the menu **and leaves the note open**.
+4. `key: ""` draws no pill.
+5. Escape closes the menu, **leaves the note open, and puts focus back on the pill**.
+   From the keyboard: focus the pill, Enter opens the menu with its first item focused.
 6. A press elsewhere in the modal closes it.
 7. **An item can actually be pressed** — 2 and 3 cover it, and are the test that fails if the menu is
    ever moved outside the dialog (§2.2). Press with `locator.click()`, never `dispatchEvent`, which
@@ -333,7 +389,9 @@ Run: `npm test tests/2-behaviour/64-property-value-menu.spec.js` — level 1 plu
 - One paragraph, near *A view's own control row* or as its own short heading: **a menu opened from
   inside the note's modal is an `.app-menu` popover declared inside `#file-content-modal`** — inside
   because `showModal()` makes everything else inert, and a popover rather than a dialog because a
-  popover inside the dialog is not. That is the rule this plan finds; without it the next menu in the
+  popover inside the dialog is not. And: **opened with `showPopover({ source })` from a button, it
+  needs no `anchor-name`** — `position-anchor: auto` finds the invoker, and focus returns to it on
+  close. That is the rule this plan finds; without it the next menu in the
   modal is declared beside the others at the bottom of `index.html`, and swallows every click.
 
 Move this plan to `plans/completed/` when it is done.
