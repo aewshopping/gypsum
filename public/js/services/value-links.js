@@ -4,7 +4,8 @@
  *
  * Detection is deliberately loose: an item offered for a value that is not really a phone number
  * costs nothing, since nobody has to press it. Email and links go into the href as the note writes
- * them, never tidied — the value is the user's.
+ * them — the value is the user's — with one exception: a value starting `www.` is given `https://`,
+ * since without a scheme the browser reads it as a path inside the app.
  */
 
 const MIN_PHONE_DIGITS = 6;
@@ -25,11 +26,11 @@ const OTHER_SCHEME = /^(?!https?:)[a-z][a-z0-9+.-]*:/i;
 export function valueLinks(value) {
     const digits = value.replace(/\D/g, '');
     const isPhone = digits.length >= MIN_PHONE_DIGITS && !DATE_SHAPE.test(value.trim());
-    const isLink = /https:\/\/|www\./i.test(value) && !OTHER_SCHEME.test(value.trim());
+    const isLink = /https?:\/\/|www\./i.test(value) && !OTHER_SCHEME.test(value.trim());
 
     return {
         tel: isPhone ? `tel:${value.trim().startsWith('+') ? '+' : ''}${digits}` : null,
         email: value.includes('@') ? `mailto:${value}` : null,
-        link: isLink ? value : null,
+        link: isLink ? (/^www\./i.test(value) ? `https://${value}` : value) : null,
     };
 }

@@ -417,7 +417,7 @@ Three more items, each **shown only when the value looks like the thing**, after
 |---|---|---|
 | call phone number | has at least 6 digits, and is not a date | `tel:` + every digit in the value, keeping a leading `+` |
 | send email | contains `@` | `mailto:` + the value, as written |
-| open link | contains `https://` or `www.` | the value, as written |
+| open link | contains `https://`, `http://` or `www.` | the value, as written — with `https://` in front when it starts `www.` |
 
 - **False positives are accepted.** An item that shows for a value that is not really a phone number
   costs nothing: nobody has to press it. A date is the one exclusion, because dates are among the
@@ -427,9 +427,10 @@ Three more items, each **shown only when the value looks like the thing**, after
   value. A phone number is written with spaces, brackets and dashes, so `tel:` takes its digits;
   email and links are **not normalised** — the value goes into the `href` as the note writes it. The
   user owns the value, and may be using URL forms the app should not second-guess. The cost is
-  theirs to see: `ann@example.com (work)` makes a mailto the mail app rejects, and a bare
-  `www.example.com` is read by the browser as a path relative to the app, not as a site — write
-  `https://` in front of it. Both are fixed in the note.
+  theirs to see: `ann@example.com (work)` makes a mailto the mail app rejects, fixed in the note.
+  **One exception, asked for after the first build: a value starting `www.` is given `https://`.**
+  Without a scheme the browser reads `www.example.com` as a path inside the app, so "open link" went
+  nowhere. Only at the start of the value: `see www.example.com` goes in as written.
 - **One guard, which is not normalising: a value starting with a scheme other than `http:` or
   `https:` offers no link.** `javascript:alert(1) // https://` contains `https://`, and as an `href`
   it would run in the app's page when pressed. A note is a file someone may have been sent, so this

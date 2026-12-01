@@ -128,8 +128,9 @@ test('what a value offers: a call, an email, a link, each only when it looks lik
   // Email and links go into the href as written, never tidied.
   expect(valueLinks('ann@example.com (work)').email).toBe('mailto:ann@example.com (work)');
   expect(valueLinks('see https://example.com').link).toBe('see https://example.com');
-  expect(valueLinks('www.example.com').link).toBe('www.example.com');
-  expect(valueLinks('http://example.com').link).toBeNull();
+  expect(valueLinks('www.example.com').link).toBe('https://www.example.com');
+  expect(valueLinks('see www.example.com').link).toBe('see www.example.com');
+  expect(valueLinks('http://example.com').link).toBe('http://example.com');
   expect(valueLinks('draft')).toEqual({ tel: null, email: null, link: null });
 
   // The one guard: no scheme but http(s) reaches an href.
