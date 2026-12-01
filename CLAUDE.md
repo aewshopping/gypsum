@@ -1305,10 +1305,11 @@ by the value, or copy it. See `plans/completed/property-value-menu.md`.
   table's copy listener runs first and takes its copy outline off, which it should.
 - **Call, email and open link are links, shown only when the value looks like one**
   (`services/value-links.js`, pure). The value goes into the `href` as the note writes it — except
-  that a value starting `www.` is given `https://` — with one guard: a value starting with a scheme other than `http(s):`
-  offers no link, so a note cannot put `javascript:` behind "open link". Call and email carry
+  that a value starting `www.` is given `https://` — and is offered as a link only when the browser's
+  URL parser reads that `href` as `http(s):`. Call and email carry
   `target="_self"` against the page's `<base target="_blank">`, and no new-tab glyph. A value offered
-  as a link is never also offered as a phone number, nor is a date.
+  as a link is never also offered as a phone number, nor is a date — numeric with `-`, `/` or `.`,
+  either order, or with a month name.
 
 ### Pinning a note
 

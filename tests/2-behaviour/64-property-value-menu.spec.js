@@ -124,6 +124,16 @@ test('what a value offers: a call, an email, a link, each only when it looks lik
   expect(valueLinks('12345').tel).toBeNull();
   expect(valueLinks('2026-12-01').tel).toBeNull();
   expect(valueLinks('2026-12-01T09:30').tel).toBeNull();
+
+  // Dates in many shapes, with or without a time, are not phone numbers.
+  for (const date of ['2026.12.01', '2026/12/01', '01/12/2026', '1.12.26', '01-12-2026', '12/31/2026 9:30',
+    '2026-12-01T09:30:00Z', '1 Dec 2026', '1st December 2026', 'Dec 1, 2026', 'December 1st 2026']) {
+    expect(valueLinks(date).tel, date).toBeNull();
+  }
+  // Shapes close to a date that are not one still call.
+  for (const phone of ['020.7946.0958', '0123/456/789', '01.12.2026 ext 44', '2026-12-011']) {
+    expect(valueLinks(phone).tel, phone).not.toBeNull();
+  }
   expect(valueLinks('https://example.com/orders/123456789')).toEqual({ tel: null, email: null, link: 'https://example.com/orders/123456789' });
 
   // Email and links go into the href as written, never tidied.
@@ -137,6 +147,9 @@ test('what a value offers: a call, an email, a link, each only when it looks lik
   // The one guard: no scheme but http(s) reaches an href.
   expect(valueLinks('javascript:alert(1) // https://x').link).toBeNull();
   expect(valueLinks('  JavaScript:alert(1) www.x').link).toBeNull();
+  // Judged by the browser's own URL parser, which drops tabs and leading control characters.
+  expect(valueLinks('java\tscript:alert(1)//https://x').link).toBeNull();
+  expect(valueLinks('\u0001javascript:alert(1)//https://x').link).toBeNull();
   expect(valueLinks('https://example.com').link).toBe('https://example.com');
 });
 

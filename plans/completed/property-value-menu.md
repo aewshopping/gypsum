@@ -421,8 +421,11 @@ Three more items, each **shown only when the value looks like the thing**, after
 
 - **False positives are accepted.** An item that shows for a value that is not really a phone number
   costs nothing: nobody has to press it. A date is the one exclusion, because dates are among the
-  commonest front matter values and every one has eight digits — a value shaped like `2026-12-01`,
-  optionally with a time after it, offers no call. **Nor does a value offered as a link**: an order
+  commonest front matter values and most have six or eight digits — a value shaped like a date,
+  optionally with a time after it, offers no call. The shapes: numbers in either order separated by
+  `-`, `/` or `.` (the same one twice) — `2026-12-01`, `2026.12.01`, `01/12/2026`, `1.12.26` — and
+  a month name — `1 Dec 2026`, `1st December 2026`, `Dec 1, 2026`. Loose on purpose: a phone number
+  written in one of those shapes loses its call item, the cheaper mistake. **Nor does a value offered as a link**: an order
   number or a date in a URL easily makes six digits, and a link is never also a phone number.
 - **The whole value, not a part of it.** A list is already one pill per item, so a pill is one
   value. A phone number is written with spaces, brackets and dashes, so `tel:` takes its digits;
@@ -432,10 +435,14 @@ Three more items, each **shown only when the value looks like the thing**, after
   **One exception, asked for after the first build: a value starting `www.` is given `https://`.**
   Without a scheme the browser reads `www.example.com` as a path inside the app, so "open link" went
   nowhere. Only at the start of the value: `see www.example.com` goes in as written.
-- **One guard, which is not normalising: a value starting with a scheme other than `http:` or
-  `https:` offers no link.** `javascript:alert(1) // https://` contains `https://`, and as an `href`
-  it would run in the app's page when pressed. A note is a file someone may have been sent, so this
-  is the one check made. `tel:` and `mailto:` need none: the app writes the scheme itself.
+- **What counts as a web link is the browser's answer, not a pattern's.** A value mentioning
+  `https://`, `http://` or `www.` offers "open link" only when the browser's own URL parser reads its
+  `href` as `http:` or `https:` — one `new URL()` per menu opening. A value with no scheme of its own
+  (`see https://…`) is read against an https base, so it is still offered as written. Matching the
+  scheme as text was tried first and missed what the parser forgives: a tab inside `javascript:`, or
+  a control character before it. This is consistency with how the link will be followed, not a
+  security boundary — the note's body renders its own links and HTML, which is a wider question.
+  `tel:` and `mailto:` need nothing: the app writes the scheme itself.
 - **Links, not buttons.** Each item is an `<a class="app-menu-item">` whose `href` is set when the
   menu opens, so the browser does the calling, emailing and opening; there is no code for any of
   them. `hidden` when the value does not match, as the column menu hides its items.
