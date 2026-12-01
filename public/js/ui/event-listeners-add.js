@@ -5,7 +5,7 @@
 
 import { handleTagClick } from './ui-functions-click/tag-filter-click.js';
 import { handlePropertyFilterClick, handlePropertyValueFilter } from './ui-functions-click/property-filter-click.js';
-import { handlePropertyValueMenuOpen } from './ui-functions-click/property-value-menu.js';
+import { handlePropertyValueMenuOpen, closePropertyValueMenu } from './ui-functions-click/property-value-menu.js';
 import { handlePropertyValueCopy } from './ui-functions-click/property-value-copy.js';
 import { handleFilterModeToggle } from './ui-functions-click/filter-mode-toggle.js';
 import { handleClearFilters } from './ui-functions-click/clear-filters.js';
@@ -221,6 +221,7 @@ const clickActionHandlers = {
     'property-value-menu': handlePropertyValueMenuOpen,
     'property-value-filter': handlePropertyValueFilter,
     'property-value-copy': handlePropertyValueCopy,
+    'property-value-link': closePropertyValueMenu,
     'clear-all-filters': handleClearFilters,
     'open-file-content-modal': handleOpenFileContent,
     'pin-toggle': handlePinToggle,

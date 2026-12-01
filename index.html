@@ -342,6 +342,11 @@
     <div id="property-value-menu" class="app-menu" popover>
       <button type="button" class="app-menu-item" data-action="property-value-filter"></button>
       <button type="button" class="app-menu-item" data-action="property-value-copy">copy</button>
+      <!-- Shown only when the value looks like one (services/value-links.js). _self because the page's
+           <base target="_blank"> would open an empty tab beside the phone or mail app. -->
+      <a class="app-menu-item" data-action="property-value-link" data-link="tel" target="_self" hidden>call phone number</a>
+      <a class="app-menu-item" data-action="property-value-link" data-link="email" target="_self" hidden>send email</a>
+      <a class="app-menu-item" data-action="property-value-link" data-link="link" hidden>open link</a>
     </div>
   </dialog>
 

@@ -20,3 +20,19 @@
         position-try-fallbacks: flip-block, flip-inline;
     }
 }
+
+/* The call, email and link items are links, drawn as the menu's buttons are. */
+#property-value-menu a.app-menu-item {
+    display: block;
+    text-decoration: none;
+}
+
+#property-value-menu a.app-menu-item[hidden] {
+    display: none;
+}
+
+/* links.css marks a link with the new-tab glyph, which is true of "open link" and not of call or
+   email: those stay in this tab (target="_self") and hand over to the phone or mail app. */
+#property-value-menu a.app-menu-item[target="_self"]::after {
+    content: none;
+}

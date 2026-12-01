@@ -2,7 +2,7 @@
 // See plans/completed/property-value-menu.md.
 
 const { test, expect } = require('@playwright/test');
-const { loadFolder } = require('../helpers');
+const { loadFolder, appModule } = require('../helpers');
 
 async function setupFolder(page) {
   await page.addInitScript(() => {
@@ -14,7 +14,7 @@ async function setupFolder(page) {
       return {
         kind: 'directory', name: 'root',
         values: async function* () {
-          yield makeFile('meeting.md', '---\npeople: [ann, bob]\nstatus: draft\nempty: ""\n---\n\n# Meeting\n\nBody text.');
+          yield makeFile('meeting.md', '---\npeople: [ann, bob]\nstatus: draft\nempty: ""\nphone: "+44 (0)20 7946 0958"\nemail: ann@example.com\nsite: https://example.com/a?b=1\n---\n\n# Meeting\n\nBody text.');
           yield makeFile('other.md', '---\npeople: [carol]\n---\n\n# Other\n\nBody text.');
         },
       };
@@ -39,14 +39,14 @@ test('a press on a pill opens the menu and adds no filter', async ({ page }) => 
   await pill(page, 'ann').click();
 
   await expect(menu(page)).toBeVisible();
-  await expect(menu(page).locator('.app-menu-item')).toHaveText(['filter people: ann', 'copy']);
+  await expect(menu(page).locator('.app-menu-item:visible')).toHaveText(['filter people', 'copy']);
   expect(await page.evaluate(async () => (await import('/public/js/services/store.js')).appState.search.filters.size)).toBe(0);
 });
 
 test('the filter item adds the property filter and closes the menu', async ({ page }) => {
   await openMeeting(page);
   await pill(page, 'ann').click();
-  await menu(page).getByText('filter people: ann').click();
+  await menu(page).getByText('filter people').click();
 
   await expect(menu(page)).toBeHidden();
   await expect(page.locator('#file-content-modal')).toBeVisible();
@@ -110,5 +110,63 @@ test('a press on another pill reopens the menu under that pill', async ({ page }
   await pill(page, 'bob').click();
 
   await expect(menu(page)).toBeVisible();
-  await expect(menu(page).locator('.app-menu-item').first()).toHaveText('filter people: bob');
+  await expect(menu(page).locator('.app-menu-item').first()).toHaveText('filter people')
+  await expect(menu(page)).toHaveAttribute('data-value', 'bob');
+});
+
+// Call, email and open link: plans/completed/property-value-menu.md §7.2.
+
+test('what a value offers: a call, an email, a link, each only when it looks like one', async () => {
+  const { valueLinks } = await appModule('services/value-links.js');
+
+  expect(valueLinks('+44 (0)20 7946 0958')).toEqual({ tel: 'tel:+4402079460958', email: null, link: null });
+  expect(valueLinks('0123 456').tel).toBe('tel:0123456');
+  expect(valueLinks('12345').tel).toBeNull();
+  expect(valueLinks('2026-12-01').tel).toBeNull();
+  expect(valueLinks('2026-12-01T09:30').tel).toBeNull();
+
+  // Email and links go into the href as written, never tidied.
+  expect(valueLinks('ann@example.com (work)').email).toBe('mailto:ann@example.com (work)');
+  expect(valueLinks('see https://example.com').link).toBe('see https://example.com');
+  expect(valueLinks('www.example.com').link).toBe('www.example.com');
+  expect(valueLinks('http://example.com').link).toBeNull();
+  expect(valueLinks('draft')).toEqual({ tel: null, email: null, link: null });
+
+  // The one guard: no scheme but http(s) reaches an href.
+  expect(valueLinks('javascript:alert(1) // https://x').link).toBeNull();
+  expect(valueLinks('  JavaScript:alert(1) www.x').link).toBeNull();
+  expect(valueLinks('https://example.com').link).toBe('https://example.com');
+});
+
+test('the menu shows only the items a value offers, with their hrefs', async ({ page }) => {
+  await openMeeting(page);
+  const items = menu(page).locator('.app-menu-item:visible');
+
+  await pill(page, 'draft').click();
+  await expect(items).toHaveText(['filter status', 'copy']);
+  await page.keyboard.press('Escape');
+
+  await pill(page, '+44 (0)20 7946 0958').click();
+  await expect(items).toHaveText(['filter phone', 'copy', 'call phone number']);
+  await expect(menu(page).getByText('call phone number')).toHaveAttribute('href', 'tel:+4402079460958');
+  await expect(menu(page).getByText('call phone number')).toHaveAttribute('target', '_self');
+  await page.keyboard.press('Escape');
+
+  await pill(page, 'ann@example.com').click();
+  await expect(items).toHaveText(['filter email', 'copy', 'send email']);
+  await expect(menu(page).getByText('send email')).toHaveAttribute('href', 'mailto:ann@example.com');
+});
+
+test('open link opens the value in a new tab and closes the menu', async ({ page }) => {
+  await page.route('https://example.com/**', route => route.fulfill({ body: 'ok' }));
+  await openMeeting(page);
+  await pill(page, 'https://example.com/a?b=1').click();
+
+  const [tab] = await Promise.all([
+    page.context().waitForEvent('page'),
+    menu(page).getByText('open link').click(),
+  ]);
+  await tab.waitForURL('https://example.com/a?b=1');
+  await expect(menu(page)).toBeHidden();
+  await expect(page.locator('#file-content-modal')).toBeVisible();
 });

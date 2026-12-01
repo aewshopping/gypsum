@@ -1303,6 +1303,11 @@ by the value, or copy it. See `plans/completed/property-value-menu.md`.
   the menu's filter item is `handlePropertyValueFilter`, which hands it the menu instead.
 - **Copy goes through the `copy` event**, as the table's does, and ticks the pill for a moment. The
   table's copy listener runs first and takes its copy outline off, which it should.
+- **Call, email and open link are links, shown only when the value looks like one**
+  (`services/value-links.js`, pure). The value goes into the `href` as the note writes it — email and
+  links are never tidied — with one guard: a value starting with a scheme other than `http(s):`
+  offers no link, so a note cannot put `javascript:` behind "open link". Call and email carry
+  `target="_self"` against the page's `<base target="_blank">`, and no new-tab glyph.
 
 ### Pinning a note
 
@@ -1466,6 +1471,7 @@ linked in `project`". See `plans/completed/table-linked-properties.md`.
 | `public/js/ui/ui-functions-render/render-internal-link.js` | A `[[link]]` as HTML: the anchor, and the scan that finds them in a value |
 | `public/js/ui/ui-functions-click/property-value-menu.js` | A front matter value pill's menu in the note's HTML view: opening it under the pill |
 | `public/js/ui/ui-functions-click/property-value-copy.js` | The value menu's copy item: the value onto the clipboard, and the pill's tick |
+| `public/js/services/value-links.js` | What a front matter value offers the value menu: a `tel:`, `mailto:` or link `href`, each only when it looks like one |
 | `public/css/property-value-menu.css` | Where the value menu hangs: from the pill, as the popover's source |
 | `public/js/ui/ui-functions-click/column-stick.js` | How many leading columns stick left while the table scrolls sideways |
 | `public/js/ui/ui-functions-click/linked-column-*.js` | The linked column dialog: keeping it up to date, save, delete |

@@ -12,8 +12,8 @@ press on a pill adds a `property:value` filter, every time, with nothing asked.
 
 After this change the pill is a `<button>`, and a press opens a small menu under it with two items:
 
-- **filter `property: value`** — the label names the filter it will add (`filter people: ann`), which
-  is what the pill's tooltip used to say. What it does is the press's job today, unchanged:
+- **filter `property`** — the label names the property it will filter by (`filter people`), and
+  not the value: a value can be long, and it is already on the pill the menu hangs from (§7.1). What it does is the press's job today, unchanged:
   `parseSearchString(value, property)` then `addFilterThenFindMatches()`. The file list re-renders
   under the open modal.
 - **copy** — puts the pill's value on the clipboard, as plain text, and the pill wears a tick for a
@@ -21,7 +21,7 @@ After this change the pill is a `<button>`, and a press opens a small menu under
 
 - **Left click only.** It is the pill's ordinary press, through the ordinary `click` delegate. No
   `contextmenu` listener, and right click keeps the browser's own menu.
-- **Labels are lower case** — `filter people: ann` and `copy` — as every other menu in the app is
+- **Labels are lower case** — `filter people` and `copy` — as every other menu in the app is
   (`copy with headers`, `delete column`, `remove from layout`). The filter item's label is written
   each time the menu opens, from the pill's `data-property` and `data-value`, as `textContent` — so
   nothing needs escaping.
@@ -239,7 +239,7 @@ export function handlePropertyValueMenuOpen(evt, pill) { … }
 
 - Copies `data-property` and `data-value` onto the menu, as the column menu writes its
   `data-property` — the item handlers read them back from there.
-- Writes the filter item's label: `filter ${property}: ${value}`, as `textContent`.
+- Writes the filter item's label: `filter ${property}`, as `textContent` (§7.1).
 - Keeps the pill in a module variable, for copy to put its tick on (§4.5). Nothing else needs it:
   the anchor is the popover's `source`.
 - `showPopover({ source: pill })` (§2.3), then focuses the first item, as the column menu does, so
@@ -367,7 +367,7 @@ and it should read the same here.
 properties panel today, so this is a new area rather than a test squeezed into another one. Level 2,
 because nothing here writes a note. It holds the things that could break silently:
 
-1. A press on a pill opens the menu with `filter people: ann` and `copy`, and adds **no** filter.
+1. A press on a pill opens the menu with `filter people` and `copy`, and adds **no** filter.
 2. The filter item adds the `property:value` filter the press used to add, and closes the menu.
 3. `copy` puts the value on the clipboard (read with `navigator.clipboard.readText()` after granting
    `clipboard-read` in the test's context), closes the menu, and puts `data-copied` on the pill.
@@ -396,3 +396,61 @@ Run: `npm test tests/2-behaviour/64-property-value-menu.spec.js` — level 1 plu
   modal is declared beside the others at the bottom of `index.html`, and swallows every click.
 
 Move this plan to `plans/completed/` when it is done.
+
+---
+
+## 7. Follow-up: a shorter filter label, and links for a value that looks like one
+
+Added after the menu was built.
+
+### 7.1 The filter item says `filter people`, not `filter people: ann`
+
+The value was in the label to replace the tooltip it used to sit in. But a value can be a sentence or
+a URL, which made the menu as wide as the value, and the value is already on the pill the menu hangs
+from. So the label names the property only.
+
+### 7.2 Call, email and open link
+
+Three more items, each **shown only when the value looks like the thing**, after `copy`:
+
+| Item | Shown when the value… | `href` |
+|---|---|---|
+| call phone number | has at least 6 digits, and is not a date | `tel:` + every digit in the value, keeping a leading `+` |
+| send email | contains `@` | `mailto:` + the value, as written |
+| open link | contains `https://` or `www.` | the value, as written |
+
+- **False positives are accepted.** An item that shows for a value that is not really a phone number
+  costs nothing: nobody has to press it. A date is the one exclusion, because dates are among the
+  commonest front matter values and every one has eight digits — a value shaped like `2026-12-01`,
+  optionally with a time after it, offers no call.
+- **The whole value, not a part of it.** A list is already one pill per item, so a pill is one
+  value. A phone number is written with spaces, brackets and dashes, so `tel:` takes its digits;
+  email and links are **not normalised** — the value goes into the `href` as the note writes it. The
+  user owns the value, and may be using URL forms the app should not second-guess. The cost is
+  theirs to see: `ann@example.com (work)` makes a mailto the mail app rejects, and a bare
+  `www.example.com` is read by the browser as a path relative to the app, not as a site — write
+  `https://` in front of it. Both are fixed in the note.
+- **One guard, which is not normalising: a value starting with a scheme other than `http:` or
+  `https:` offers no link.** `javascript:alert(1) // https://` contains `https://`, and as an `href`
+  it would run in the app's page when pressed. A note is a file someone may have been sent, so this
+  is the one check made. `tel:` and `mailto:` need none: the app writes the scheme itself.
+- **Links, not buttons.** Each item is an `<a class="app-menu-item">` whose `href` is set when the
+  menu opens, so the browser does the calling, emailing and opening; there is no code for any of
+  them. `hidden` when the value does not match, as the column menu hides its items.
+- **`tel:` and `mailto:` carry `target="_self"`.** `index.html` has `<base target="_blank">`, which is
+  why links open in a new tab — right for "open link", but for the other two Chrome opens an empty
+  tab beside the phone or mail app. The override is the one `render-internal-link.js` already uses.
+  For the same reason those two do not wear the new-tab glyph `links.css` puts after every link;
+  "open link" keeps it, since it does open a tab.
+- **Pressing one closes the menu.** A press on a link does not close the popover it is in, so each
+  carries `data-action="property-value-link"`, whose handler only calls `hidePopover()` and leaves
+  the click to go on.
+- **What a value offers is a pure function**, `services/value-links.js`: a value in, three `href`s or
+  `null` out, tested in node with no browser.
+
+Files: `services/value-links.js` (new); `index.html`, the three items; `property-value-menu.js`, the
+`href`s and `hidden` on opening, and `closePropertyValueMenu` for the links' action;
+`property-value-menu.css`, a link drawn as a menu item; `event-listeners-add.js`, the action. Tests:
+`tests/2-behaviour/64-property-value-menu.spec.js` gains the detection cases (node only) and one
+case that the right items show with the right `href`s and that "open link" opens a tab.
+
