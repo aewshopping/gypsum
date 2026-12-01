@@ -1307,7 +1307,8 @@ by the value, or copy it. See `plans/completed/property-value-menu.md`.
   (`services/value-links.js`, pure). The value goes into the `href` as the note writes it — except
   that a value starting `www.` is given `https://` — with one guard: a value starting with a scheme other than `http(s):`
   offers no link, so a note cannot put `javascript:` behind "open link". Call and email carry
-  `target="_self"` against the page's `<base target="_blank">`, and no new-tab glyph.
+  `target="_self"` against the page's `<base target="_blank">`, and no new-tab glyph. A value offered
+  as a link is never also offered as a phone number, nor is a date.
 
 ### Pinning a note
 

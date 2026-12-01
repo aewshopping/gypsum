@@ -124,6 +124,7 @@ test('what a value offers: a call, an email, a link, each only when it looks lik
   expect(valueLinks('12345').tel).toBeNull();
   expect(valueLinks('2026-12-01').tel).toBeNull();
   expect(valueLinks('2026-12-01T09:30').tel).toBeNull();
+  expect(valueLinks('https://example.com/orders/123456789')).toEqual({ tel: null, email: null, link: 'https://example.com/orders/123456789' });
 
   // Email and links go into the href as written, never tidied.
   expect(valueLinks('ann@example.com (work)').email).toBe('mailto:ann@example.com (work)');

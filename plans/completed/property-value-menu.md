@@ -415,14 +415,15 @@ Three more items, each **shown only when the value looks like the thing**, after
 
 | Item | Shown when the value… | `href` |
 |---|---|---|
-| call phone number | has at least 6 digits, and is not a date | `tel:` + every digit in the value, keeping a leading `+` |
+| call phone number | has at least 6 digits, and is neither a date nor a link | `tel:` + every digit in the value, keeping a leading `+` |
 | send email | contains `@` | `mailto:` + the value, as written |
 | open link | contains `https://`, `http://` or `www.` | the value, as written — with `https://` in front when it starts `www.` |
 
 - **False positives are accepted.** An item that shows for a value that is not really a phone number
   costs nothing: nobody has to press it. A date is the one exclusion, because dates are among the
   commonest front matter values and every one has eight digits — a value shaped like `2026-12-01`,
-  optionally with a time after it, offers no call.
+  optionally with a time after it, offers no call. **Nor does a value offered as a link**: an order
+  number or a date in a URL easily makes six digits, and a link is never also a phone number.
 - **The whole value, not a part of it.** A list is already one pill per item, so a pill is one
   value. A phone number is written with spaces, brackets and dashes, so `tel:` takes its digits;
   email and links are **not normalised** — the value goes into the `href` as the note writes it. The

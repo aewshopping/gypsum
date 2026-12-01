@@ -24,9 +24,10 @@ const OTHER_SCHEME = /^(?!https?:)[a-z][a-z0-9+.-]*:/i;
  * @returns {{tel: string|null, email: string|null, link: string|null}}
  */
 export function valueLinks(value) {
-    const digits = value.replace(/\D/g, '');
-    const isPhone = digits.length >= MIN_PHONE_DIGITS && !DATE_SHAPE.test(value.trim());
     const isLink = /https?:\/\/|www\./i.test(value) && !OTHER_SCHEME.test(value.trim());
+    // A link is never also a phone number: an id or a date in a URL easily makes six digits.
+    const digits = value.replace(/\D/g, '');
+    const isPhone = !isLink && digits.length >= MIN_PHONE_DIGITS && !DATE_SHAPE.test(value.trim());
 
     return {
         tel: isPhone ? `tel:${value.trim().startsWith('+') ? '+' : ''}${digits}` : null,
